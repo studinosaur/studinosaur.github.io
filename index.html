@@ -43,7 +43,33 @@ body{position:relative;isolation:isolate;min-height:100vh}
  .corner-tree{position:absolute;right:0;top:0;bottom:auto;width:clamp(95px,17vw,190px)}
 }
 @media(prefers-reduced-motion:reduce){.tree-light{animation:none}}
-</style></head><body><canvas id="snowCanvas" aria-hidden="true"></canvas><main class="wrap"><div class="top"><button class="brand" id="homeButton" type="button">✦ STUDINO · LUYỆN TẬP</button><button class="tag" id="soundToggle" type="button" aria-pressed="true">🔊 Âm thanh bật</button></div><div class="live-status" id="activePlayers" role="status">⚪ Đang kết nối số người chơi</div><header class="hero"><svg class="corner-tree" viewBox="0 0 280 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+
+#footprintCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.screen-led-frame{position:fixed;inset:0;z-index:100;pointer-events:none}
+.led-edge{position:absolute;display:block;filter:drop-shadow(0 0 3px #ffd38d9c)}
+.led-top,.led-bottom{left:0;right:0;height:6px;background-image:radial-gradient(circle at 5px 3px, #fff 0 0.8px, #ffd76b 1.2px 2px, transparent 2.8px),radial-gradient(circle at 15px 3px, #fff 0 0.8px, #ff746d 1.2px 2px, transparent 2.8px),radial-gradient(circle at 25px 3px, #fff 0 0.8px, #6de7c4 1.2px 2px, transparent 2.8px),radial-gradient(circle at 35px 3px, #fff 0 0.8px, #76baff 1.2px 2px, transparent 2.8px);background-size:40px 6px;background-repeat:repeat-x;animation:ledAcross 3.8s linear infinite}
+.led-top{top:0}.led-bottom{bottom:0;animation-direction:reverse}
+.led-left,.led-right{top:0;bottom:0;width:6px;background-image:radial-gradient(circle at 3px 5px, #fff 0 0.8px, #ffd76b 1.2px 2px, transparent 2.8px),radial-gradient(circle at 3px 15px, #fff 0 0.8px, #ff746d 1.2px 2px, transparent 2.8px),radial-gradient(circle at 3px 25px, #fff 0 0.8px, #6de7c4 1.2px 2px, transparent 2.8px),radial-gradient(circle at 3px 35px, #fff 0 0.8px, #76baff 1.2px 2px, transparent 2.8px);background-size:6px 40px;background-repeat:repeat-y;animation:ledDown 3.8s linear infinite}
+.led-left{left:0;animation-direction:reverse}.led-right{right:0}
+@keyframes ledAcross{from{background-position:0 0}to{background-position:40px 0}}
+@keyframes ledDown{from{background-position:0 0}to{background-position:0 40px}}
+@property --studino-led-angle{syntax:'<angle>';inherits:false;initial-value:0deg}
+.panel{position:relative}
+.panel::before{
+ content:'';position:absolute;inset:0;border-radius:inherit;padding:4px;pointer-events:none;z-index:2;
+ background:conic-gradient(from var(--studino-led-angle,0deg),#ffd76b,#ff746d,#6de7c4,#76baff,#ffd76b);
+ -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+ mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+ -webkit-mask-composite:xor;mask-composite:exclude;
+ animation:panelLed 6s linear infinite;
+}
+.panel::after{content:'';position:absolute;inset:2px;border:1px dashed #fff9;border-radius:inherit;pointer-events:none;z-index:2}
+@keyframes panelLed{to{--studino-led-angle:360deg}}
+@media(prefers-reduced-motion:reduce){
+ #footprintCanvas{display:none}
+ .led-edge,.panel::before{animation:none}
+}
+</style></head><body><canvas id="footprintCanvas" aria-hidden="true"></canvas><div class="screen-led-frame" aria-hidden="true"><i class="led-edge led-top"></i><i class="led-edge led-right"></i><i class="led-edge led-bottom"></i><i class="led-edge led-left"></i></div><canvas id="snowCanvas" aria-hidden="true"></canvas><main class="wrap"><div class="top"><button class="brand" id="homeButton" type="button">✦ STUDINO · LUYỆN TẬP</button><button class="tag" id="soundToggle" type="button" aria-pressed="true">🔊 Âm thanh bật</button></div><div class="live-status" id="activePlayers" role="status">⚪ Đang kết nối số người chơi</div><header class="hero"><svg class="corner-tree" viewBox="0 0 280 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
  <defs>
   <linearGradient id="treeFoliage" x1="0" y1="0" x2="1" y2="0.8">
    <stop stop-color="#429961"/><stop offset=".48" stop-color="#24774b"/><stop offset="1" stop-color="#124b36"/>
@@ -664,6 +690,143 @@ document.querySelector('#homeButton').onclick=renderHome;initAuth();
   document.addEventListener('visibilitychange', updateMotion);
   reducedMotion.addEventListener('change', updateMotion);
   updateMotion();
+})();
+
+</script>
+<script>
+// Snowy dinosaur tracks, stamped one foot at a time on the background.
+(() => {
+  const canvas = document.getElementById('footprintCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let width = 0, height = 0, walkers = [], prints = [], frame = 0, last = 0;
+  function addWalker(left, right) {
+    const walker = {
+      left, right, x: left + Math.random() * (right - left),
+      y: Math.random() * height, angle: Math.random() < .5 ? 0 : Math.PI,
+      side: 1, next: 0
+    };
+    walkers.push(walker);
+    return walker;
+  }
+  function stamp(w, born) {
+    const side = w.side;
+    const dx = Math.sin(w.angle), dy = -Math.cos(w.angle);
+    prints.push({
+      x: w.x + Math.cos(w.angle) * side * 7,
+      y: w.y + Math.sin(w.angle) * side * 7,
+      angle: w.angle + side * .13, side, born
+    });
+    w.side *= -1;
+    w.angle += (Math.random() - .5) * .75;
+    let nx = w.x + Math.sin(w.angle) * 29;
+    let ny = w.y - Math.cos(w.angle) * 29;
+    if (nx < w.left || nx > w.right) {
+      w.angle = -w.angle;
+      nx = Math.max(w.left, Math.min(w.right, w.x + Math.sin(w.angle) * 29));
+    }
+    if (ny < 12 || ny > height - 12) {
+      w.angle = Math.PI - w.angle;
+      ny = Math.max(12, Math.min(height - 12, w.y - Math.cos(w.angle) * 29));
+    }
+    w.x = nx; w.y = ny;
+  }
+  function resize() {
+    width = window.innerWidth; height = window.innerHeight;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    walkers = []; prints = [];
+    const margin = Math.max(0, (width - 890) / 2 - 12);
+    if (margin >= 65) {
+      addWalker(15, margin - 12);
+      addWalker(width - margin + 12, width - 15);
+    } else {
+      addWalker(12, Math.max(13, width - 12));
+    }
+    const now = performance.now();
+    for (const w of walkers) {
+      for (let n = 5; n >= 1; n--) stamp(w, now - n * 650);
+      w.next = now + 300 + Math.random() * 350;
+    }
+    last = 0;
+  }
+  function solePath() {
+    ctx.beginPath();
+    ctx.moveTo(-5, 12);
+    ctx.bezierCurveTo(-11, 9, -9, 2, -7, -2);
+    ctx.bezierCurveTo(-12, -5, -17, -12, -14, -16);
+    ctx.bezierCurveTo(-10, -19, -5, -10, -3, -7);
+    ctx.bezierCurveTo(-5, -16, -4, -23, 0, -24);
+    ctx.bezierCurveTo(5, -23, 5, -15, 4, -7);
+    ctx.bezierCurveTo(8, -13, 13, -19, 17, -15);
+    ctx.bezierCurveTo(19, -10, 12, -4, 8, 0);
+    ctx.bezierCurveTo(11, 5, 9, 12, 4, 14);
+    ctx.bezierCurveTo(1, 16, -3, 15, -5, 12);
+    ctx.closePath();
+  }
+  function draw(p, now) {
+    const age = (now - p.born) / 1000;
+    const alpha = Math.max(0, Math.min(1, age / .22, (8 - age) / 3));
+    if (!alpha) return;
+    ctx.save();
+    ctx.globalAlpha = alpha * .72;
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.angle);
+    ctx.scale(p.side < 0 ? -.82 : .82, .82);
+    solePath();
+    ctx.fillStyle = '#9fc7dc'; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#648fa9'; ctx.stroke();
+    ctx.save();
+    ctx.translate(1.5, -1.5);
+    solePath(); ctx.lineWidth = 1; ctx.strokeStyle = '#f5fcff'; ctx.stroke();
+    ctx.restore();
+    // A small six-point snow crystal is pressed into each snowy sole.
+    ctx.strokeStyle = '#f4fdff'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let n = 0; n < 6; n++) {
+      const a = n * Math.PI / 3, x = Math.cos(a), y = Math.sin(a);
+      ctx.moveTo(0, 5); ctx.lineTo(x * 5, 5 + y * 5);
+      ctx.moveTo(x * 3 - y * 1.3, 5 + y * 3 + x * 1.3);
+      ctx.lineTo(x * 2, 5 + y * 2);
+      ctx.lineTo(x * 3 + y * 1.3, 5 + y * 3 - x * 1.3);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  function animate(now) {
+    frame = 0;
+    if (document.hidden || motion.matches) return;
+    if (!last || now - last >= 32) {
+      last = now;
+      for (const w of walkers) {
+        if (now >= w.next) {
+          stamp(w, now);
+          w.next = now + 550 + Math.random() * 330;
+        }
+      }
+      prints = prints.filter(p => now - p.born < 8000);
+      ctx.clearRect(0, 0, width, height);
+      for (const p of prints) draw(p, now);
+    }
+    frame = requestAnimationFrame(animate);
+  }
+  function update() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0; last = 0;
+    ctx.clearRect(0, 0, width, height);
+    if (!document.hidden && !motion.matches) {
+      resize();
+      frame = requestAnimationFrame(animate);
+    }
+  }
+  window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', update);
+  motion.addEventListener('change', update);
+  update();
 })();
 
 </script>
