@@ -694,138 +694,108 @@ document.querySelector('#homeButton').onclick=renderHome;initAuth();
 
 </script>
 <script>
-// Snowy dinosaur tracks, stamped one foot at a time on the background.
 (() => {
   const canvas = document.getElementById('footprintCanvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let width = 0, height = 0, walkers = [], prints = [], frame = 0, last = 0;
-  function addWalker(left, right) {
-    const walker = {
-      left, right, x: left + Math.random() * (right - left),
-      y: Math.random() * height, angle: Math.random() < .5 ? 0 : Math.PI,
-      side: 1, next: 0
-    };
-    walkers.push(walker);
-    return walker;
-  }
-  function stamp(w, born) {
-    const side = w.side;
-    const dx = Math.sin(w.angle), dy = -Math.cos(w.angle);
-    prints.push({
-      x: w.x + Math.cos(w.angle) * side * 7,
-      y: w.y + Math.sin(w.angle) * side * 7,
-      angle: w.angle + side * .13, side, born
-    });
-    w.side *= -1;
-    w.angle += (Math.random() - .5) * .75;
-    let nx = w.x + Math.sin(w.angle) * 29;
-    let ny = w.y - Math.cos(w.angle) * 29;
-    if (nx < w.left || nx > w.right) {
-      w.angle = -w.angle;
-      nx = Math.max(w.left, Math.min(w.right, w.x + Math.sin(w.angle) * 29));
-    }
-    if (ny < 12 || ny > height - 12) {
-      w.angle = Math.PI - w.angle;
-      ny = Math.max(12, Math.min(height - 12, w.y - Math.cos(w.angle) * 29));
-    }
-    w.x = nx; w.y = ny;
-  }
+  let width = 0, height = 0, frame = 0, feet = [], heading = 0;
+  let center = {x:0,y:0}, next = 0, moving = 0, started = 0, destination = null;
+  let bounds = {left:0,right:0,top:0,bottom:0};
+  const stepDuration = 720;
   function resize() {
     width = window.innerWidth; height = window.innerHeight;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    walkers = []; prints = [];
-    const margin = Math.max(0, (width - 890) / 2 - 12);
-    if (margin >= 65) {
-      addWalker(15, margin - 12);
-      addWalker(width - margin + 12, width - 15);
-    } else {
-      addWalker(12, Math.max(13, width - 12));
-    }
-    const now = performance.now();
-    for (const w of walkers) {
-      for (let n = 5; n >= 1; n--) stamp(w, now - n * 650);
-      w.next = now + 300 + Math.random() * 350;
-    }
-    last = 0;
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    const margin = Math.max(0,(width-890)/2);
+    bounds = margin > 90
+      ? {left:12,right:margin-12,top:35,bottom:Math.max(36,height-35)}
+      : {left:28,right:Math.max(29,width-28),top:40,bottom:Math.max(41,height-40)};
+    center = {x:(bounds.left+bounds.right)/2,y:height*.55};
+    heading = 0;
+    feet = [-1,1].map(side => footPosition(center,heading,side));
+    destination = null; moving = 0; next = performance.now()+400;
   }
-  function solePath() {
+  function footPosition(c,a,side) {
+    return {x:c.x+Math.cos(a)*side*11, y:c.y+Math.sin(a)*side*11, angle:a+side*.12, side};
+  }
+  function beginStep(now) {
+    heading += (Math.random()-.5)*.85;
+    let x = center.x + Math.sin(heading)*25;
+    let y = center.y - Math.cos(heading)*25;
+    if (x < bounds.left+15 || x > bounds.right-15) {
+      heading = -heading;
+      x = center.x + Math.sin(heading)*25;
+    }
+    if (y < bounds.top || y > bounds.bottom) {
+      heading = Math.PI-heading;
+      y = center.y - Math.cos(heading)*25;
+    }
+    center = {x:Math.max(bounds.left,Math.min(bounds.right,x)),y:Math.max(bounds.top,Math.min(bounds.bottom,y))};
+    destination = footPosition(center,heading,moving === 0 ? -1 : 1);
+    started = now;
+  }
+  function drawFoot(p,opacity) {
+    ctx.save();
+    ctx.globalAlpha = .78*opacity;
+    ctx.translate(p.x,p.y); ctx.rotate(p.angle);
+    ctx.scale(p.side*.88,.88);
+    // Broad, three-toed theropod track with a rounded heel and claw tips.
     ctx.beginPath();
-    ctx.moveTo(-5, 12);
-    ctx.bezierCurveTo(-11, 9, -9, 2, -7, -2);
-    ctx.bezierCurveTo(-12, -5, -17, -12, -14, -16);
-    ctx.bezierCurveTo(-10, -19, -5, -10, -3, -7);
-    ctx.bezierCurveTo(-5, -16, -4, -23, 0, -24);
-    ctx.bezierCurveTo(5, -23, 5, -15, 4, -7);
-    ctx.bezierCurveTo(8, -13, 13, -19, 17, -15);
-    ctx.bezierCurveTo(19, -10, 12, -4, 8, 0);
-    ctx.bezierCurveTo(11, 5, 9, 12, 4, 14);
-    ctx.bezierCurveTo(1, 16, -3, 15, -5, 12);
+    ctx.moveTo(-5,14);
+    ctx.bezierCurveTo(-11,10,-10,4,-8,0);
+    ctx.bezierCurveTo(-12,-3,-17,-10,-18,-16);
+    ctx.bezierCurveTo(-13,-15,-8,-11,-4,-6);
+    ctx.bezierCurveTo(-5,-13,-3,-21,0,-27);
+    ctx.bezierCurveTo(4,-21,6,-13,4,-6);
+    ctx.bezierCurveTo(9,-12,14,-16,19,-17);
+    ctx.bezierCurveTo(18,-10,13,-4,8,0);
+    ctx.bezierCurveTo(11,5,10,12,5,15);
+    ctx.bezierCurveTo(2,17,-2,17,-5,14);
     ctx.closePath();
-  }
-  function draw(p, now) {
-    const age = (now - p.born) / 1000;
-    const alpha = Math.max(0, Math.min(1, age / .22, (8 - age) / 3));
-    if (!alpha) return;
-    ctx.save();
-    ctx.globalAlpha = alpha * .72;
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.angle);
-    ctx.scale(p.side < 0 ? -.82 : .82, .82);
-    solePath();
-    ctx.fillStyle = '#9fc7dc'; ctx.fill();
-    ctx.lineWidth = 2.5; ctx.strokeStyle = '#648fa9'; ctx.stroke();
-    ctx.save();
-    ctx.translate(1.5, -1.5);
-    solePath(); ctx.lineWidth = 1; ctx.strokeStyle = '#f5fcff'; ctx.stroke();
-    ctx.restore();
-    // A small six-point snow crystal is pressed into each snowy sole.
-    ctx.strokeStyle = '#f4fdff'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let n = 0; n < 6; n++) {
-      const a = n * Math.PI / 3, x = Math.cos(a), y = Math.sin(a);
-      ctx.moveTo(0, 5); ctx.lineTo(x * 5, 5 + y * 5);
-      ctx.moveTo(x * 3 - y * 1.3, 5 + y * 3 + x * 1.3);
-      ctx.lineTo(x * 2, 5 + y * 2);
-      ctx.lineTo(x * 3 + y * 1.3, 5 + y * 3 - x * 1.3);
+    ctx.fillStyle='#a6c9dc'; ctx.fill();
+    ctx.strokeStyle='#547f9a'; ctx.lineWidth=2; ctx.stroke();
+    ctx.strokeStyle='#e8f7ff'; ctx.lineWidth=1.2; ctx.stroke();
+    ctx.fillStyle='#83abc2';
+    for (const [x,y,rx,ry,a] of [[0,7,5,6,0],[-9,-7,2.5,5,-.6],[0,-13,2.5,5,0],[10,-8,2.5,5,.6]]) {
+      ctx.beginPath(); ctx.ellipse(x,y,rx,ry,a,0,Math.PI*2); ctx.fill();
     }
-    ctx.stroke();
     ctx.restore();
   }
   function animate(now) {
     frame = 0;
     if (document.hidden || motion.matches) return;
-    if (!last || now - last >= 32) {
-      last = now;
-      for (const w of walkers) {
-        if (now >= w.next) {
-          stamp(w, now);
-          w.next = now + 550 + Math.random() * 330;
-        }
+    ctx.clearRect(0,0,width,height);
+    if (!destination && now >= next) beginStep(now);
+    let movingOpacity = 1;
+    if (destination) {
+      const t = Math.min(1,(now-started)/stepDuration);
+      if (t >= 1) {
+        feet[moving] = destination;
+        destination = null; moving = 1-moving; next = now+90;
+      } else {
+        const p = feet[moving], ease = t*t*(3-2*t);
+        const lift = Math.sin(Math.PI*t);
+        feet[moving] = {...p};
+        drawFoot({x:p.x+(destination.x-p.x)*ease,y:p.y+(destination.y-p.y)*ease,
+          angle:p.angle+(destination.angle-p.angle)*ease,side:p.side},1-.85*lift);
+        movingOpacity = 0;
       }
-      prints = prints.filter(p => now - p.born < 8000);
-      ctx.clearRect(0, 0, width, height);
-      for (const p of prints) draw(p, now);
     }
+    feet.forEach((p,i) => { if (i !== moving || movingOpacity) drawFoot(p,1); });
     frame = requestAnimationFrame(animate);
   }
   function update() {
     if (frame) cancelAnimationFrame(frame);
-    frame = 0; last = 0;
-    ctx.clearRect(0, 0, width, height);
-    if (!document.hidden && !motion.matches) {
-      resize();
-      frame = requestAnimationFrame(animate);
-    }
+    frame = 0; resize();
+    if (!document.hidden && !motion.matches) frame=requestAnimationFrame(animate);
   }
-  window.addEventListener('resize', resize);
-  document.addEventListener('visibilitychange', update);
-  motion.addEventListener('change', update);
+  window.addEventListener('resize',update);
+  document.addEventListener('visibilitychange',update);
+  motion.addEventListener('change',update);
   update();
 })();
 
