@@ -111,6 +111,20 @@ body{position:relative;isolation:isolate;min-height:100vh}
 .study-play{margin-top:4px}
 @media(max-width:620px){.study-layout{grid-template-columns:1fr;gap:15px}.study-index{position:static}.study-index nav{display:flex;flex-wrap:wrap;gap:8px}.study-expand{width:auto}.study-body{padding:8px 12px 12px}}
 .physics-feedback{white-space:pre-line;line-height:1.65;overflow-wrap:anywhere}
+
+/* Christmas night palette */
+body{
+ background:radial-gradient(ellipse at 10% 0%,#23483a 0%,transparent 38%),
+ radial-gradient(ellipse at 94% 5%,#443c2c 0%,transparent 28%),
+ linear-gradient(145deg,#142b23,#19372c 52%,#202d24);
+ background-attachment:fixed;
+}
+.hero h1{color:#f1f5e8}
+.hero .eyebrow{color:#e6c883}
+.hero p,.foot{color:#b9cbbd}
+.top .brand{color:#e9f2e4}
+.top .tag{background:#244337;color:#e3eee3;border-color:#577360}
+.panel,.home-card{box-shadow:0 18px 44px #071b1470}
 </style></head><body><canvas id="footprintCanvas" aria-hidden="true"></canvas><div class="screen-led-frame" aria-hidden="true"><i class="led-edge led-top"></i><i class="led-edge led-right"></i><i class="led-edge led-bottom"></i><i class="led-edge led-left"></i></div><canvas id="snowCanvas" aria-hidden="true"></canvas><main class="wrap"><div class="top"><button class="brand" id="homeButton" type="button">✦ STUDINO · LUYỆN TẬP</button><button class="tag" id="soundToggle" type="button" aria-pressed="true">🔊 Âm thanh bật</button></div><div class="live-status" id="activePlayers" role="status">⚪ Đang kết nối số người chơi</div><header class="hero"><svg class="corner-tree" viewBox="0 0 280 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
  <defs>
   <linearGradient id="treeFoliage" x1="0" y1="0" x2="1" y2="0.8">
