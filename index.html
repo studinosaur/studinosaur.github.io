@@ -800,6 +800,19 @@ document.querySelector('#homeButton').onclick=renderHome;initAuth();
 })();
 
 </script>
+<!-- studino-enter-next -->
+<script>
+document.addEventListener('keydown', function(event) {
+  if (event.key !== 'Enter' || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+  const target = event.target;
+  if (target instanceof Element && target.closest('textarea, input, select, [contenteditable="true"], [role="textbox"]')) return;
+  const next = document.querySelector('#game #next');
+  if (!next || next.disabled || !next.getClientRects().length) return;
+  if (target instanceof Element && target.closest('button:not(#next):not(.answer), a')) return;
+  event.preventDefault();
+  next.click();
+});
+</script>
 </body></html>
 
 
