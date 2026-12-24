@@ -289,7 +289,7 @@ const itemInfo={
 };
 let quizInProgress=false, quizTimer=null, deadline=0, questionStart=0, speedSum=0, elapsedSum=0, inventory={}, checkpointChoices=[];
 function stopQuizTimer(){if(quizTimer!==null){clearInterval(quizTimer);quizTimer=null}}
-function isUntimedSubject(id=selectedSubject){return id==='listening'||id==='writing'}
+function isUntimedSubject(id=selectedSubject){return true}
 function rating(){return Math.round(isUntimedSubject()?100*score/activeQuestions.length:80*score/activeQuestions.length+20*speedSum/activeQuestions.length)}
 function startQuestionTimer(){
  stopQuizTimer();if(isUntimedSubject()){questionStart=performance.now();deadline=Infinity;return}let limit=activeQuestions[order[i]]?.timeLimit||QUESTION_SECONDS;questionStart=performance.now();deadline=questionStart+limit*1000;
